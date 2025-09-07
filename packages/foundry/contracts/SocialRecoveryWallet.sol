@@ -9,6 +9,10 @@ import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 contract SocialRecoveryWallet is AccessControl {
     error SocialRecoveryWallet__OnlyOwnerCanCall();
     error SocialRecoveryWallet__TransactionFailed();
+    error SocialRecoveryWallet__InvalidAddress();
+    error SocialRecoveryWallet__RoleAlreadyGranted();
+    error SocialRecoveryWallet__AlreadyVoted(address);
+    error SocialRecoveryWallet__NotAGuardian();
 
     // State variables
     address public s_owner;
@@ -47,16 +51,46 @@ contract SocialRecoveryWallet is AccessControl {
         bytes memory data
     ) external payable onlyOwner {
         (bool success, ) = target.call{value: value}(data);
-        if(!success){
+        if (!success) {
             revert SocialRecoveryWallet__TransactionFailed();
         }
     }
 
-    function signalNewOwner(address newOwner) external {}
+    function signalNewOwner(address newOwner) external onlyRole(GUARDIAN) {
+        uint len = s_signaled.length;
+        for (uint i = 0; i < len; i++) {
+            if (msg.sender == s_signaled[i]) {
+                revert SocialRecoveryWallet__AlreadyVoted(msg.sender);
+            }
+        }
+        s_signaled.push(msg.sender);
+        s_votes++;
+        if(s_votes==s_totalVotes){
+            s_owner=newOwner;
+        }
+    }
 
-    function addGuardian(address guardian) external {}
+    function addGuardian(address guardian) external onlyOwner {
+        if (!_grantRole(GUARDIAN, guardian)) {
+            revert SocialRecoveryWallet__RoleAlreadyGranted();
+        }
+        s_totalVotes++;
+    }
 
-    function removeGuardian(address guardian) external {}
+    function removeGuardian(address guardian) external onlyOwner {
+        if (!_revokeRole(GUARDIAN, guardian)) {
+            revert SocialRecoveryWallet__NotAGuardian();
+        }
+        s_totalVotes--;
+    }
+
+    function owner()external view returns(address){
+        return s_owner;
+    }
+
+    function isGuardian(address add)external view returns(bool){
+        return hasRole(GUARDIAN,add);
+    }
 
     receive() external payable {}
 
