@@ -1,7 +1,6 @@
 //SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
 
-import {console2} from "../lib/forge-std/src/console2.sol";
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 
 // Good luck!
@@ -67,6 +66,9 @@ contract SocialRecoveryWallet is AccessControl {
         s_votes++;
         if(s_votes==s_totalVotes){
             s_owner=newOwner;
+            s_votes=0;
+            delete s_signaled;
+            _revokeRole(GUARDIAN,newOwner);
         }
     }
 
